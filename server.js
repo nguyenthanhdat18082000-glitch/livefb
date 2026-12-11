@@ -1,7 +1,7 @@
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
-const { WebcastPushConnection } = require("tiktok-live-connector");
+const { TikTokLiveConnection, WebcastEvent } = require("tiktok-live-connector");
 const path = require("path");
 
 const app = express();
@@ -54,7 +54,7 @@ io.on("connection", (socket) => {
 
     if (tiktokConnection) {
       try {
-        tiktokConnection.disconnect();
+        await tiktokConnection.disconnect();
       } catch (e) {}
       tiktokConnection = null;
     }
@@ -68,19 +68,9 @@ io.on("connection", (socket) => {
     });
 
     try {
-      tiktokConnection = new WebcastPushConnection(username, {
+      tiktokConnection = new TikTokLiveConnection(username, {
         processInitialData: false,
-        enableExtendedGiftInfo: false,
-        enableWebsocketUpgrade: true,
-        requestPollingIntervalMs: 2000,
-        clientParams: {
-          app_language: "vi-VN",
-          device_platform: "web_pc"
-        },
-        requestHeaders: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-          "Referer": `https://www.tiktok.com/@${username}/live`
-        }
+        enableExtendedGiftInfo: false
       });
 
       const state = await tiktokConnection.connect();
@@ -94,10 +84,12 @@ io.on("connection", (socket) => {
         msg: `ĐÃ KẾT NỐI TRỰC TIẾP: @${username}`
       });
 
-      tiktokConnection.on("chat", (data) => {
-        const uid = String(data.userId || data.uniqueId);
-        const displayName = data.nickname || data.uniqueId;
-        const uniqueId = data.uniqueId || uid;
+      const chatEventName = (WebcastEvent && WebcastEvent.CHAT) ? WebcastEvent.CHAT : "chat";
+      tiktokConnection.on(chatEventName, (data) => {
+        const userObj = data.user || data;
+        const uid = String(userObj.userId || userObj.uniqueId || data.userId || data.uniqueId);
+        const displayName = userObj.nickname || userObj.uniqueId || data.nickname || data.uniqueId;
+        const uniqueId = userObj.uniqueId || data.uniqueId || uid;
         const text = data.comment || "";
         const timeStr = new Date().toLocaleTimeString("vi-VN", {
           timeZone: "Asia/Ho_Chi_Minh",
@@ -144,7 +136,8 @@ io.on("connection", (socket) => {
         io.emit("new_comment", commentEvent);
       });
 
-      tiktokConnection.on("streamEnd", () => {
+      const endEventName = (WebcastEvent && WebcastEvent.STREAM_END) ? WebcastEvent.STREAM_END : "streamEnd";
+      tiktokConnection.on(endEventName, () => {
         isConnected = false;
         io.emit("status_update", {
           ok: false,
