@@ -12,7 +12,6 @@ const io = new Server(server, {
 
 app.use(express.static(path.join(__dirname, "public")));
 
-// Trang kiểm tra sức khỏe cho Cloud Hosting (Render / Railway)
 app.get("/health", (req, res) => {
   res.status(200).send("OK");
 });
@@ -71,7 +70,17 @@ io.on("connection", (socket) => {
     try {
       tiktokConnection = new WebcastPushConnection(username, {
         processInitialData: false,
-        enableExtendedGiftInfo: false
+        enableExtendedGiftInfo: false,
+        enableWebsocketUpgrade: true,
+        requestPollingIntervalMs: 2000,
+        clientParams: {
+          app_language: "vi-VN",
+          device_platform: "web_pc"
+        },
+        requestHeaders: {
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "Referer": `https://www.tiktok.com/@${username}/live`
+        }
       });
 
       const state = await tiktokConnection.connect();
@@ -177,7 +186,6 @@ io.on("connection", (socket) => {
   });
 });
 
-// Cloud Hosting (Render/Railway) tự cấp biến môi trường process.env.PORT
 const PORT = process.env.PORT || 3000;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Server TikTok LiveSTT Cloud dang chay tai cong ${PORT}`);
