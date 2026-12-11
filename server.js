@@ -33,6 +33,43 @@ function parseTikTokUsername(input) {
   return str.trim();
 }
 
+// Hàm trích xuất chính xác ID duy nhất và tên hiển thị của từng tài khoản TikTok ở mọi phiên bản thư viện
+function extractUserAndText(data) {
+  const u = data.user || data.userDetails || data;
+  const rawId =
+    u.userId ||
+    u.id ||
+    u.secUid ||
+    u.uniqueId ||
+    data.userId ||
+    data.uniqueId;
+
+  const displayName =
+    u.nickname ||
+    u.displayName ||
+    u.uniqueId ||
+    data.nickname ||
+    data.uniqueId ||
+    "Khách ẩn danh";
+
+  const uniqueId =
+    u.uniqueId ||
+    data.uniqueId ||
+    (rawId ? String(rawId) : displayName);
+
+  // Tạo khóa định danh duy nhất cho từng người (ưu tiên ID số -> uniqueId -> tên hiển thị)
+  const uid = rawId ? `id_${String(rawId)}` : `name_${displayName.trim().toLowerCase()}`;
+
+  const text =
+    data.comment ||
+    data.text ||
+    data.content ||
+    (data.common && data.common.describe) ||
+    "";
+
+  return { uid, displayName, uniqueId, text };
+}
+
 io.on("connection", (socket) => {
   socket.emit("init_state", {
     isConnected,
@@ -86,11 +123,7 @@ io.on("connection", (socket) => {
 
       const chatEventName = (WebcastEvent && WebcastEvent.CHAT) ? WebcastEvent.CHAT : "chat";
       tiktokConnection.on(chatEventName, (data) => {
-        const userObj = data.user || data;
-        const uid = String(userObj.userId || userObj.uniqueId || data.userId || data.uniqueId);
-        const displayName = userObj.nickname || userObj.uniqueId || data.nickname || data.uniqueId;
-        const uniqueId = userObj.uniqueId || data.uniqueId || uid;
-        const text = data.comment || "";
+        const { uid, displayName, uniqueId, text } = extractUserAndText(data);
         const timeStr = new Date().toLocaleTimeString("vi-VN", {
           timeZone: "Asia/Ho_Chi_Minh",
           hour12: false
@@ -120,6 +153,7 @@ io.on("connection", (socket) => {
         const customer = customerMap.get(uid);
         const commentEvent = {
           id: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+          uid: customer.uid,
           stt: customer.stt,
           name: customer.name,
           uniqueId: customer.uniqueId,
