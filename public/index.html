@@ -3,23 +3,26 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>TikTok LiveSTT Mobile & Cloud</title>
+  <title>LiveSTT Pro - TikTok & Facebook Live</title>
   <script src="/socket.io/socket.io.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: #0b0f19; color: #f1f5f9; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
     
-    /* Top Header tối ưu cho cả Điện thoại và Laptop */
     .header { background: #131a2a; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #263147; }
-    .top-row { display: flex; gap: 8px; align-items: center; }
-    .brand { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 16px; color: #fff; white-space: nowrap; }
-    .brand span { background: #fe2c55; padding: 2px 7px; border-radius: 6px; font-size: 13px; }
-    .link-input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 8px; border: 1.5px solid #334155; background: #0b0f19; color: #fff; font-size: 14px; outline: none; }
-    .link-input:focus { border-color: #fe2c55; }
+    .platform-switch { display: flex; gap: 6px; }
+    .plat-btn { flex: 1; padding: 7px 10px; border-radius: 7px; border: 1px solid #334155; background: #0b0f19; color: #94a3b8; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+    .plat-btn.active-tt { background: #fe2c55; color: #fff; border-color: #fe2c55; }
+    .plat-btn.active-fb { background: #1877f2; color: #fff; border-color: #1877f2; }
+
+    .input-group { display: flex; flex-direction: column; gap: 6px; }
+    .link-input { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1.5px solid #334155; background: #0b0f19; color: #fff; font-size: 13.5px; outline: none; }
+    .link-input:focus { border-color: #38bdf8; }
     
     .action-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
     .btn { padding: 8px 12px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
     .btn-live { background: #fe2c55; color: #fff; flex: 1; }
+    .btn-live.fb-mode { background: #1877f2; }
     .btn-voice { background: #1e293b; color: #38bdf8; border: 1px solid #334155; }
     .btn-voice.active { background: #0284c7; color: #fff; border-color: #0284c7; }
     .btn-export { background: #10b981; color: #fff; }
@@ -27,18 +30,15 @@
 
     .status-bar { padding: 6px 14px; background: #172033; font-size: 12px; color: #94a3b8; border-bottom: 1px solid #263147; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    /* Thống kê nhanh */
     .stats-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 14px; background: #0f1524; border-bottom: 1px solid #1e293b; }
     .stat-box { background: #131a2a; border: 1px solid #263147; border-radius: 8px; padding: 6px 10px; text-align: center; }
     .stat-lbl { font-size: 11px; color: #94a3b8; display: block; }
     .stat-num { font-size: 18px; font-weight: 800; }
 
-    /* Tab chuyển đổi trên màn hình điện thoại */
     .mobile-tabs { display: none; background: #131a2a; border-bottom: 1px solid #263147; }
     .tab-btn { flex: 1; padding: 10px; background: none; border: none; color: #94a3b8; font-weight: 700; font-size: 13.5px; border-bottom: 3px solid transparent; cursor: pointer; }
     .tab-btn.active { color: #fff; border-bottom-color: #fe2c55; background: #1a2336; }
 
-    /* Khu vực nội dung chính */
     .main { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; padding: 10px 14px; flex: 1; overflow: hidden; }
     .panel { background: #131a2a; border-radius: 12px; border: 1px solid #263147; display: flex; flex-direction: column; overflow: hidden; }
     .panel-head { padding: 10px 12px; background: #1a2336; font-weight: 700; font-size: 13.5px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #263147; gap: 8px; }
@@ -55,6 +55,7 @@
     .lot-btn.plus { background: #10b981; }
     .search-box { padding: 6px 10px; border-radius: 7px; border: 1px solid #334155; background: #0b0f19; color: #fff; font-size: 13px; width: 150px; outline: none; }
 
+    .bridge-box { background: #1e293b; padding: 10px; border-radius: 8px; font-size: 12px; color: #cbd5e1; line-height: 1.45; }
     @media (max-width: 820px) {
       .mobile-tabs { display: flex; }
       .main { display: flex; flex-direction: column; padding: 8px; }
@@ -65,19 +66,35 @@
 </head>
 <body>
   <div class="header">
-    <div class="top-row">
-      <div class="brand"><span>#1</span> LiveSTT</div>
-      <input id="linkInput" class="link-input" type="text" placeholder="Dán link TikTok Live vào đây..." value="https://www.tiktok.com/@kimchau690/live">
+    <div class="platform-switch">
+      <button class="plat-btn active-tt" id="btnModeTT" onclick="setMode('tiktok')">🎵 TikTok Live</button>
+      <button class="plat-btn" id="btnModeFBPage" onclick="setMode('fb_page')">📘 FB Fanpage</button>
+      <button class="plat-btn" id="btnModeFBPersonal" onclick="setMode('fb_personal')">👤 FB Cá Nhân</button>
     </div>
-    <div class="action-row">
-      <button class="btn btn-live" onclick="startConnect()">▶ Kết Nối Live</button>
+
+    <div id="boxTT" class="input-group">
+      <input id="ttLinkInput" class="link-input" type="text" placeholder="Dán link TikTok Live (VD: https://www.tiktok.com/@natumo89/live)...">
+    </div>
+
+    <div id="boxFBPage" class="input-group" style="display:none;">
+      <input id="fbLinkInput" class="link-input" type="text" placeholder="Dán link video Livestream Fanpage hoặc ID video...">
+      <input id="fbTokenInput" class="link-input" type="password" placeholder="Dán Page Access Token của Fanpage vào đây...">
+    </div>
+
+    <div id="boxFBPersonal" class="bridge-box" style="display:none;">
+      Mở trang Live Facebook cá nhân trên máy tính $\rightarrow$ bấm <b>F12</b> $\rightarrow$ chọn tab <b>Console</b> $\rightarrow$ dán mã cầu nối bên dưới để bắn bình luận sang điện thoại:
+      <button class="btn" style="background:#1877f2; color:#fff; width:100%; margin-top:6px;" onclick="copyBridgeCode()">📋 Copy Mã Cầu Nối FB Cá Nhân</button>
+    </div>
+
+    <div class="action-row" id="mainActions">
+      <button class="btn btn-live" id="connectBtn" onclick="startConnect()">▶ Kết Nối Live</button>
       <button id="voiceBtn" class="btn btn-voice" onclick="toggleVoice()">🔊 Đọc số: Tắt</button>
       <button class="btn btn-export" onclick="exportCSV()">Xuất Excel</button>
       <button class="btn btn-reset" onclick="resetAll()">Reset</button>
     </div>
   </div>
 
-  <div class="status-bar" id="statusMsg">● Dán link TikTok Live và bấm Kết Nối Live.</div>
+  <div class="status-bar" id="statusMsg">● Chọn nền tảng (TikTok hoặc Facebook) và bấm Kết Nối Live.</div>
 
   <div class="stats-bar">
     <div class="stat-box">
@@ -103,11 +120,11 @@
     <div class="panel mobile-active" id="panelChat">
       <div class="panel-head">
         <span>💬 Luồng Bình Luận Trực Tiếp</span>
-        <span style="font-size:11.5px; color:#25f4ee;">Tự động cấp số</span>
+        <span style="font-size:11.5px; color:#25f4ee;">1 Khách = 1 Số</span>
       </div>
       <div class="scroll-box" id="cmtFeed">
         <div style="text-align:center; color:#64748b; padding:35px 15px; font-size:13.5px;">
-          Chưa có bình luận nào.<br>Bấm <b>▶ Kết Nối Live</b> ở trên để bắt đầu lấy bình luận trực tiếp từ TikTok.
+          Chưa có bình luận nào.<br>Bấm <b>▶ Kết Nối Live</b> ở trên để tự động cấp mã số khách hàng.
         </div>
       </div>
     </div>
@@ -123,9 +140,33 @@
 
   <script>
     const socket = io();
+    let currentMode = "tiktok";
     let customersMap = {};
     let totalComments = 0;
     let voiceEnabled = false;
+
+    function setMode(mode) {
+      currentMode = mode;
+      document.getElementById("btnModeTT").className = "plat-btn" + (mode === "tiktok" ? " active-tt" : "");
+      document.getElementById("btnModeFBPage").className = "plat-btn" + (mode === "fb_page" ? " active-fb" : "");
+      document.getElementById("btnModeFBPersonal").className = "plat-btn" + (mode === "fb_personal" ? " active-fb" : "");
+
+      document.getElementById("boxTT").style.display = mode === "tiktok" ? "flex" : "none";
+      document.getElementById("boxFBPage").style.display = mode === "fb_page" ? "flex" : "none";
+      document.getElementById("boxFBPersonal").style.display = mode === "fb_personal" ? "block" : "none";
+
+      const btn = document.getElementById("connectBtn");
+      btn.style.display = mode === "fb_personal" ? "none" : "block";
+      btn.classList.toggle("fb-mode", mode === "fb_page");
+    }
+
+    function copyBridgeCode() {
+      const apiUrl = window.location.origin + "/api/fb-bridge";
+      const script = `(function(){const API="${apiUrl}";const seen=new Set();console.log("LiveSTT FB Bridge dang chay...");setInterval(()=>{document.querySelectorAll('div[role="article"]').forEach(el=>{const id=el.innerText.trim();if(!id||seen.has(id))return;const links=el.querySelectorAll('a[role="link"] span');if(links.length>0){const name=links[0].innerText.trim();const lines=el.innerText.split("\\n").map(s=>s.trim()).filter(Boolean);const cmt=lines.filter(l=>l!==name&&!l.match(/^(Thích|Phản hồi|\\d+\\s*(giây|phút|giờ))$/i)).join(" ");if(name&&cmt){seen.add(id);fetch(API,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name,comment:cmt})});}}});},1500);})();`;
+      navigator.clipboard.writeText(script).then(() => {
+        alert("Đã copy mã cầu nối! Hãy dán vào tab Console (F12) của trang Facebook Live trên máy tính.");
+      });
+    }
 
     function switchTab(tab) {
       document.getElementById("tabChatBtn").classList.toggle("active", tab === "chat");
@@ -154,17 +195,19 @@
       const btn = document.getElementById("voiceBtn");
       btn.textContent = voiceEnabled ? "🔊 Đọc số: BẬT" : "🔊 Đọc số: Tắt";
       btn.classList.toggle("active", voiceEnabled);
-      if (voiceEnabled && "speechSynthesis" in window) {
-        const test = new SpeechSynthesisUtterance("Đã bật đọc số");
-        test.lang = "vi-VN";
-        window.speechSynthesis.speak(test);
-      }
     }
 
     function startConnect() {
-      const link = document.getElementById("linkInput").value.trim();
-      if (!link) return alert("Vui lòng dán link phiên live TikTok!");
-      socket.emit("connect_live", link);
+      if (currentMode === "tiktok") {
+        const link = document.getElementById("ttLinkInput").value.trim();
+        if (!link) return alert("Vui lòng dán link phiên live TikTok!");
+        socket.emit("connect_tiktok", link);
+      } else if (currentMode === "fb_page") {
+        const link = document.getElementById("fbLinkInput").value.trim();
+        const token = document.getElementById("fbTokenInput").value.trim();
+        if (!link || !token) return alert("Vui lòng nhập đủ Link Live Fanpage và Access Token!");
+        socket.emit("connect_fb_page", { link, token });
+      }
     }
 
     function resetAll() {
@@ -213,7 +256,7 @@
       const arr = Object.values(customersMap).sort((a, b) => b.stt - a.stt);
 
       box.innerHTML = arr
-        .filter(c => !kw || c.name.toLowerCase().includes(kw) || c.uniqueId.toLowerCase().includes(kw) || String(c.stt) === kw || `#${c.stt}` === kw)
+        .filter(c => !kw || c.name.toLowerCase().includes(kw) || String(c.stt) === kw || `#${c.stt}` === kw)
         .map(c => `
           <div class="cus-item">
             <div style="min-width:0; flex:1;">
@@ -237,14 +280,14 @@
     function exportCSV() {
       const arr = Object.values(customersMap).sort((a, b) => a.stt - b.stt);
       if (arr.length === 0) return alert("Chưa có dữ liệu khách hàng!");
-      let csv = "﻿STT,Ten Hien Thi,ID TikTok,So Binh Luan,So Lo Da Gom,Binh Luan Cuoi\n";
+      let csv = "\uFEFFSTT,Ten Khach Hang,Nguon,So Binh Luan,So Lo Da Gom,Binh Luan Cuoi\n";
       arr.forEach(c => {
-        csv += `${c.stt},"${(c.name || "").replace(/"/g, '""')}",@${c.uniqueId},${c.count},${c.lots},"${(c.lastCmt || "").replace(/"/g, '""')}"\n`;
+        csv += `${c.stt},"${(c.name || "").replace(/"/g, '""')}",${c.uniqueId},${c.count},${c.lots},"${(c.lastCmt || "").replace(/"/g, '""')}"\n`;
       });
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `Ma_so_khach_TikTok_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `Ma_so_khach_Live_${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
     }
 
@@ -258,9 +301,6 @@
       customersMap = {};
       data.customers.forEach(c => customersMap[c.uid] = c);
       totalComments = data.comments.length;
-      if (data.currentChannel) {
-        document.getElementById("linkInput").value = `https://www.tiktok.com/@${data.currentChannel}/live`;
-      }
       const feed = document.getElementById("cmtFeed");
       feed.innerHTML = "";
       if (data.comments.length === 0) {
