@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>TikTok LiveSTT Mobile & Cloud</title>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #0b0f19; color: #f1f5f9; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    
+    /* Top Header tối ưu cho cả Điện thoại và Laptop */
+    .header { background: #131a2a; padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #263147; }
+    .top-row { display: flex; gap: 8px; align-items: center; }
+    .brand { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 16px; color: #fff; white-space: nowrap; }
+    .brand span { background: #fe2c55; padding: 2px 7px; border-radius: 6px; font-size: 13px; }
+    .link-input { flex: 1; min-width: 0; padding: 9px 12px; border-radius: 8px; border: 1.5px solid #334155; background: #0b0f19; color: #fff; font-size: 14px; outline: none; }
+    .link-input:focus { border-color: #fe2c55; }
+    
+    .action-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .btn { padding: 8px 12px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 13px; white-space: nowrap; flex-shrink: 0; }
+    .btn-live { background: #fe2c55; color: #fff; flex: 1; }
+    .btn-voice { background: #1e293b; color: #38bdf8; border: 1px solid #334155; }
+    .btn-voice.active { background: #0284c7; color: #fff; border-color: #0284c7; }
+    .btn-export { background: #10b981; color: #fff; }
+    .btn-reset { background: #334155; color: #e2e8f0; }
+
+    .status-bar { padding: 6px 14px; background: #172033; font-size: 12px; color: #94a3b8; border-bottom: 1px solid #263147; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Thống kê nhanh */
+    .stats-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 8px 14px; background: #0f1524; border-bottom: 1px solid #1e293b; }
+    .stat-box { background: #131a2a; border: 1px solid #263147; border-radius: 8px; padding: 6px 10px; text-align: center; }
+    .stat-lbl { font-size: 11px; color: #94a3b8; display: block; }
+    .stat-num { font-size: 18px; font-weight: 800; }
+
+    /* Tab chuyển đổi trên màn hình điện thoại */
+    .mobile-tabs { display: none; background: #131a2a; border-bottom: 1px solid #263147; }
+    .tab-btn { flex: 1; padding: 10px; background: none; border: none; color: #94a3b8; font-weight: 700; font-size: 13.5px; border-bottom: 3px solid transparent; cursor: pointer; }
+    .tab-btn.active { color: #fff; border-bottom-color: #fe2c55; background: #1a2336; }
+
+    /* Khu vực nội dung chính */
+    .main { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; padding: 10px 14px; flex: 1; overflow: hidden; }
+    .panel { background: #131a2a; border-radius: 12px; border: 1px solid #263147; display: flex; flex-direction: column; overflow: hidden; }
+    .panel-head { padding: 10px 12px; background: #1a2336; font-weight: 700; font-size: 13.5px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #263147; gap: 8px; }
+    .scroll-box { flex: 1; overflow-y: auto; padding: 10px; -webkit-overflow-scrolling: touch; }
+
+    .cmt-row { background: #0b0f19; padding: 10px 12px; border-radius: 9px; margin-bottom: 8px; border-left: 4px solid #fe2c55; display: flex; align-items: center; gap: 10px; }
+    .cmt-row.new-cus { border-left-color: #25f4ee; background: #0f1926; }
+    .stt-pill { background: #fe2c55; color: #fff; font-weight: 900; padding: 6px 10px; border-radius: 7px; font-size: 16px; min-width: 52px; text-align: center; flex-shrink: 0; }
+    .new-tag { background: #25f4ee; color: #000; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 4px; margin-left: 4px; }
+
+    .cus-item { background: #0b0f19; padding: 10px 12px; border-radius: 9px; margin-bottom: 8px; border: 1px solid #1e293b; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .lot-ctrl { display: flex; align-items: center; gap: 6px; background: #1e293b; padding: 4px 8px; border-radius: 7px; flex-shrink: 0; }
+    .lot-btn { width: 28px; height: 28px; border: none; border-radius: 6px; background: #334155; color: #fff; font-weight: 800; font-size: 16px; cursor: pointer; }
+    .lot-btn.plus { background: #10b981; }
+    .search-box { padding: 6px 10px; border-radius: 7px; border: 1px solid #334155; background: #0b0f19; color: #fff; font-size: 13px; width: 150px; outline: none; }
+
+    @media (max-width: 820px) {
+      .mobile-tabs { display: flex; }
+      .main { display: flex; flex-direction: column; padding: 8px; }
+      .panel { flex: 1; display: none; }
+      .panel.mobile-active { display: flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="top-row">
+      <div class="brand"><span>#1</span> LiveSTT</div>
+      <input id="linkInput" class="link-input" type="text" placeholder="Dán link TikTok Live vào đây..." value="https://www.tiktok.com/@kimchau690/live">
+    </div>
+    <div class="action-row">
+      <button class="btn btn-live" onclick="startConnect()">▶ Kết Nối Live</button>
+      <button id="voiceBtn" class="btn btn-voice" onclick="toggleVoice()">🔊 Đọc số: Tắt</button>
+      <button class="btn btn-export" onclick="exportCSV()">Xuất Excel</button>
+      <button class="btn btn-reset" onclick="resetAll()">Reset</button>
+    </div>
+  </div>
+
+  <div class="status-bar" id="statusMsg">● Dán link TikTok Live và bấm Kết Nối Live.</div>
+
+  <div class="stats-bar">
+    <div class="stat-box">
+      <span class="stat-lbl">Khách (STT Max)</span>
+      <span class="stat-num" style="color:#fe2c55;" id="statCustomers">#0</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-lbl">Tổng CMT</span>
+      <span class="stat-num" style="color:#38bdf8;" id="statComments">0</span>
+    </div>
+    <div class="stat-box">
+      <span class="stat-lbl">Tổng Lô Hàng</span>
+      <span class="stat-num" style="color:#10b981;" id="statLots">0</span>
+    </div>
+  </div>
+
+  <div class="mobile-tabs">
+    <button class="tab-btn active" id="tabChatBtn" onclick="switchTab('chat')">💬 Bình Luận & STT</button>
+    <button class="tab-btn" id="tabCusBtn" onclick="switchTab('cus')">📦 Bảng Chia Ô Hàng</button>
+  </div>
+
+  <div class="main">
+    <div class="panel mobile-active" id="panelChat">
+      <div class="panel-head">
+        <span>💬 Luồng Bình Luận Trực Tiếp</span>
+        <span style="font-size:11.5px; color:#25f4ee;">Tự động cấp số</span>
+      </div>
+      <div class="scroll-box" id="cmtFeed">
+        <div style="text-align:center; color:#64748b; padding:35px 15px; font-size:13.5px;">
+          Chưa có bình luận nào.<br>Bấm <b>▶ Kết Nối Live</b> ở trên để bắt đầu lấy bình luận trực tiếp từ TikTok.
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" id="panelCus">
+      <div class="panel-head">
+        <span>📦 Danh Sách Số Thứ Tự</span>
+        <input id="searchInput" class="search-box" type="text" placeholder="🔍 Tìm số/tên..." oninput="renderCustomers()">
+      </div>
+      <div class="scroll-box" id="cusList"></div>
+    </div>
+  </div>
+
+  <script>
+    const socket = io();
+    let customersMap = {};
+    let totalComments = 0;
+    let voiceEnabled = false;
+
+    function switchTab(tab) {
+      document.getElementById("tabChatBtn").classList.toggle("active", tab === "chat");
+      document.getElementById("tabCusBtn").classList.toggle("active", tab === "cus");
+      document.getElementById("panelChat").classList.toggle("mobile-active", tab === "chat");
+      document.getElementById("panelCus").classList.toggle("mobile-active", tab === "cus");
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str || "";
+      return div.innerHTML;
+    }
+
+    function speakNumber(stt, isNew) {
+      if (!voiceEnabled || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const msg = new SpeechSynthesisUtterance(isNew ? `Khách mới số ${stt}` : `Số ${stt}`);
+      msg.lang = "vi-VN";
+      msg.rate = 1.15;
+      window.speechSynthesis.speak(msg);
+    }
+
+    function toggleVoice() {
+      voiceEnabled = !voiceEnabled;
+      const btn = document.getElementById("voiceBtn");
+      btn.textContent = voiceEnabled ? "🔊 Đọc số: BẬT" : "🔊 Đọc số: Tắt";
+      btn.classList.toggle("active", voiceEnabled);
+      if (voiceEnabled && "speechSynthesis" in window) {
+        const test = new SpeechSynthesisUtterance("Đã bật đọc số");
+        test.lang = "vi-VN";
+        window.speechSynthesis.speak(test);
+      }
+    }
+
+    function startConnect() {
+      const link = document.getElementById("linkInput").value.trim();
+      if (!link) return alert("Vui lòng dán link phiên live TikTok!");
+      socket.emit("connect_live", link);
+    }
+
+    function resetAll() {
+      if (confirm("Xóa toàn bộ số thứ tự và bình luận của phiên live cũ để bắt đầu lại từ #1?")) {
+        socket.emit("reset_all");
+      }
+    }
+
+    function changeLot(uid, delta) {
+      socket.emit("update_lots", { uid, delta });
+    }
+
+    function updateStats() {
+      const arr = Object.values(customersMap);
+      document.getElementById("statCustomers").textContent = "#" + arr.length;
+      document.getElementById("statComments").textContent = totalComments;
+      const totalLots = arr.reduce((sum, c) => sum + (c.lots || 0), 0);
+      document.getElementById("statLots").textContent = totalLots;
+    }
+
+    function appendCommentDOM(c, prepend = true) {
+      const feed = document.getElementById("cmtFeed");
+      if (feed.querySelector("div[style*='text-align:center']")) {
+        feed.innerHTML = "";
+      }
+      const div = document.createElement("div");
+      div.className = "cmt-row" + (c.isNewCustomer ? " new-cus" : "");
+      div.innerHTML = `
+        <div class="stt-pill">#${c.stt}</div>
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:center; flex-wrap:wrap; gap:4px;">
+            <strong style="font-size:14px; color:#fff;">${escapeHtml(c.name)}</strong>
+            ${c.isNewCustomer ? '<span class="new-tag">MỚI</span>' : `<span style="color:#38bdf8; font-size:11px; font-weight:700;">• Lần ${c.count}</span>`}
+            <span style="color:#64748b; font-size:11px; margin-left:auto;">${c.time}</span>
+          </div>
+          <div style="margin-top:3px; font-size:14.5px; color:#f8fafc; word-break:break-word;">${escapeHtml(c.comment)}</div>
+        </div>
+      `;
+      if (prepend) feed.prepend(div);
+      else feed.appendChild(div);
+    }
+
+    function renderCustomers() {
+      const kw = document.getElementById("searchInput").value.trim().toLowerCase();
+      const box = document.getElementById("cusList");
+      const arr = Object.values(customersMap).sort((a, b) => b.stt - a.stt);
+
+      box.innerHTML = arr
+        .filter(c => !kw || c.name.toLowerCase().includes(kw) || c.uniqueId.toLowerCase().includes(kw) || String(c.stt) === kw || `#${c.stt}` === kw)
+        .map(c => `
+          <div class="cus-item">
+            <div style="min-width:0; flex:1;">
+              <div>
+                <span style="background:#fe2c55; color:#fff; font-weight:800; padding:2px 7px; border-radius:5px; margin-right:6px; font-size:13px;">#${c.stt}</span>
+                <strong style="color:#fff; font-size:13.5px;">${escapeHtml(c.name)}</strong>
+              </div>
+              <div style="font-size:11.5px; color:#94a3b8; margin-top:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${c.count} cmt • "${escapeHtml(c.lastCmt)}"
+              </div>
+            </div>
+            <div class="lot-ctrl">
+              <button class="lot-btn" onclick="changeLot('${c.uid}', -1)">-</button>
+              <span style="font-weight:800; color:#10b981; min-width:36px; text-align:center; font-size:13px;">${c.lots} lô</span>
+              <button class="lot-btn plus" onclick="changeLot('${c.uid}', 1)">+</button>
+            </div>
+          </div>
+        `).join("");
+    }
+
+    function exportCSV() {
+      const arr = Object.values(customersMap).sort((a, b) => a.stt - b.stt);
+      if (arr.length === 0) return alert("Chưa có dữ liệu khách hàng!");
+      let csv = "﻿STT,Ten Hien Thi,ID TikTok,So Binh Luan,So Lo Da Gom,Binh Luan Cuoi\n";
+      arr.forEach(c => {
+        csv += `${c.stt},"${(c.name || "").replace(/"/g, '""')}",@${c.uniqueId},${c.count},${c.lots},"${(c.lastCmt || "").replace(/"/g, '""')}"\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Ma_so_khach_TikTok_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+    }
+
+    socket.on("status_update", (res) => {
+      const el = document.getElementById("statusMsg");
+      el.innerHTML = (res.ok ? "🟢 " : "🔴 ") + res.msg;
+      el.style.color = res.pending ? "#38bdf8" : (res.ok ? "#4ade80" : "#f87171");
+    });
+
+    socket.on("init_state", (data) => {
+      customersMap = {};
+      data.customers.forEach(c => customersMap[c.uid] = c);
+      totalComments = data.comments.length;
+      if (data.currentChannel) {
+        document.getElementById("linkInput").value = `https://www.tiktok.com/@${data.currentChannel}/live`;
+      }
+      const feed = document.getElementById("cmtFeed");
+      feed.innerHTML = "";
+      if (data.comments.length === 0) {
+        feed.innerHTML = `<div style="text-align:center; color:#64748b; padding:35px 15px;">Chưa có bình luận nào.</div>`;
+      } else {
+        data.comments.forEach(c => appendCommentDOM(c, false));
+      }
+      renderCustomers();
+      updateStats();
+    });
+
+    socket.on("new_comment", (c) => {
+      totalComments++;
+      customersMap[c.uid] = {
+        uid: c.uid,
+        stt: c.stt,
+        name: c.name,
+        uniqueId: c.uniqueId,
+        count: c.count,
+        lots: c.lots,
+        lastCmt: c.comment
+      };
+      appendCommentDOM(c, true);
+      renderCustomers();
+      updateStats();
+      speakNumber(c.stt, c.isNewCustomer);
+    });
+
+    socket.on("customer_updated", (c) => {
+      customersMap[c.uid] = c;
+      renderCustomers();
+      updateStats();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+HƯỚNG DẪN ĐƯA WEB APP LÊN MẠNG MIỄN PHÍ ĐỂ DÙNG TRÊN ĐIỆN THOẠI (KHÔNG CẦN CÀI NODE.JS TRÊN MÁY)
+
+Chỉ mất 3 phút để đưa bộ code này lên máy chủ đám mây miễn phí (Render.com), sau đó bạn sẽ có một đường link https://... mở trực tiếp trên Safari/Chrome của mọi chiếc điện thoại!
+
+BƯỚC 1: TẠO TÀI KHOẢN GITHUB & RENDER (MIỄN PHÍ)
+1. Truy cập https://github.com -> đăng ký tài khoản miễn phí -> bấm dấu "+" góc phải chọn "New repository" -> đặt tên là: tiktok-livestt -> bấm "Create repository".
+2. Trên trang repository vừa tạo, bấm dòng chữ "uploading an existing file" -> kéo thả toàn bộ các file bên trong thư mục TikTok-LiveSTT-Cloud này (bao gồm package.json, server.js và thư mục public) lên -> bấm "Commit changes".
+
+BƯỚC 2: KÍCH HOẠT LINK WEB CHẠY TRÊN ĐIỆN THOẠI
+1. Truy cập https://render.com -> bấm "Get Started for Free" -> chọn đăng nhập bằng tài khoản GitHub vừa tạo.
+2. Bấm nút "New +" -> chọn "Web Service" -> chọn dự án "tiktok-livestt" của bạn và bấm "Connect".
+3. Kéo xuống chọn gói "Free" ($0/month) -> bấm nút "Deploy Web Service".
+4. Chờ khoảng 1-2 phút để hệ thống tự cài đặt xong, Render sẽ cấp cho bạn một đường link dạng: https://tiktok-livestt-xxxx.onrender.com
+
+BƯỚC 3: SỬ DỤNG TRÊN ĐIỆN THOẠI
+1. Mở đường link https://tiktok-livestt-xxxx.onrender.com trên trình duyệt của bất kỳ điện thoại nào (kể cả iPhone và Android).
+2. Dán link livestream TikTok của bạn vào ô trên cùng -> bấm "Kết Nối Live".
+3. Giao diện đã được tối ưu riêng cho màn hình dọc điện thoại: có 2 tab chuyển qua lại giữa "Bình Luận & STT" và "Bảng Chia Ô Hàng", hỗ trợ cả giọng nói đọc to số thứ tự ngay trên loa điện thoại!
